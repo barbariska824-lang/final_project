@@ -1,0 +1,55 @@
+
+import nltk
+from nltk.corpus import wordnet as wn, brown
+from nltk.tokenize import word_tokenize
+
+resources = {
+    'punkt_tab': 'tokenizers/punkt_tab/english/',
+    'wordnet': 'corpora/wordnet.zip',
+    'brown': 'corpora/brown/',
+    'universal_tagset': 'taggers/universal_tagset/',
+    'averaged_perceptron_tagger_eng': 'taggers/averaged_perceptron_tagger_eng/',
+}
+
+for package, path in resources.items():
+    try:
+        nltk.data.find(path)
+    except LookupError:
+        nltk.download(package, raise_on_error=True)
+words = ['car', 'bicycle', 'dog', 'cat', 'apple', 'banana', 'teacher', 'doctor']
+#для каждого слова - число синсетов, определение 1 синсета и до 5 синонимов
+for word in words:
+    k_synsets = len(wn.synsets(word, pos=wn.NOUN))
+    def_1_synset = wn.synsets(word, pos=wn.NOUN)[0].definition()
+    synonyms = wn.synsets(word, pos=wn.NOUN)[0].lemma_names()[:5]
+    print(f'{word}: {k_synsets} синсетов\nОпределение первого синсета: {def_1_synset}\nСинонимы: {synonyms}\n')
+for word in words:
+    synset = wn.synsets(word, pos=wn.NOUN)[0]
+    for path in synset.hypernym_paths():
+        print(' -> '.join(synset.name() for synset in path))
+import pandas as pd
+n = len(words)
+matrix = [[0.0] * n for _ in range (n)]
+for i in range(n):
+    synset_i = wn.synsets(words[i], pos=wn.NOUN)[0]
+    for j in range(n):
+        if i == j: matrix[i][j] = 1.0
+        else:
+            synset_j = wn.synsets(words[j], pos=wn.NOUN)[0]
+            sim = synset_i.path_similarity(synset_j)
+            matrix[i][j] = sim
+print(pd.DataFrame(matrix, index = words, columns = words).round(3))
+closest_pair = None
+farthest_pair = None
+for i in range(n):
+    for j in range(i+1, n):
+            sim = matrix[i][j]
+            if closest_pair is None or sim > closest_pair[2]:
+                closest_pair = (words[i], words[j], sim)
+            if farthest_pair is None or sim < farthest_pair[2]:
+                            farthest_pair = (words[i], words[j], sim)
+
+print(f"Самая близкая пара:  {closest_pair[0]} — {closest_pair[1]}  "
+      f"(path_similarity = {closest_pair[2]:.4f})")
+print(f"Самая далёкая пара:   {farthest_pair[0]} — {farthest_pair[1]}  "
+      f"(path_similarity = {farthest_pair[2]:.4f})")
